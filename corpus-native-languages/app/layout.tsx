@@ -3,7 +3,8 @@ import { cookies } from "next/headers";
 import { DM_Sans, Inter, Source_Sans_3 } from "next/font/google";
 import Providers from "@/components/Auth/Providers.jsx";
 import { I18nProvider } from "@/lib/i18n";
-import { fetchPageContent } from "@/lib/content";
+import { apiAssetUrl } from "@/lib/api";
+import { fetchBrandIcon, fetchPageContent } from "@/lib/content";
 import { DEFAULT_LOCALE, LOCALE_COOKIE, isLocaleCode } from "@/lib/locale";
 import "./globals.css";
 
@@ -34,10 +35,21 @@ const inter = Inter({
   display: "swap",
 });
 
-export const metadata: Metadata = {
-  title: "Mayan-Corpus",
-  description: "This project is developing to help to presserve native languages in Guatemala and close the gap between native communities and technology. ",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const brandIcon = await fetchBrandIcon();
+  const iconUrl = apiAssetUrl(brandIcon?.url) ?? "/favicon.ico";
+
+  return {
+    // AUTH_URL is the canonical site address in this project; metadataBase lets
+    // the relative API asset path resolve to an absolute icon URL.
+    metadataBase: new URL(
+      process.env.AUTH_URL?.trim() || "http://localhost:3000",
+    ),
+    title: "Mayan-Corpus",
+    description: "This project is developing to help to presserve native languages in Guatemala and close the gap between native communities and technology. ",
+    icons: { icon: iconUrl },
+  };
+}
 
 /**
  * Apply the saved theme before first paint so a light-theme visitor never

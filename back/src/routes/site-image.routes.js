@@ -4,15 +4,16 @@ import { requireAuth } from "../middlewares/auth.guard.js";
 import { requireRole } from "../middlewares/role.guard.js";
 import { validate } from "../middlewares/validate.js";
 import { writeLimiter } from "../middlewares/rate-limit.js";
-import { homeImageUpload } from "../middlewares/upload.js";
+import { brandIconUpload, homeImageUpload } from "../middlewares/upload.js";
 import { homeImageUpdateValidator } from "../validators/site-image.validator.js";
 
 export const siteImageRoutes = Router();
 
-// Public read: every visitor needs the image chosen by the admin.
+// Public reads: every visitor needs the images chosen by the admin.
 siteImageRoutes.get("/home-image", siteImageController.getHomeImage);
+siteImageRoutes.get("/brand-icon", siteImageController.getBrandIcon);
 
-// Admin-only writes. The public home page never exposes these controls.
+// Admin-only writes. The public pages never expose these controls.
 siteImageRoutes.put(
   "/home-image",
   requireAuth,
@@ -30,4 +31,23 @@ siteImageRoutes.delete(
   requireRole("admin"),
   writeLimiter,
   siteImageController.removeHomeImage,
+);
+
+siteImageRoutes.put(
+  "/brand-icon",
+  requireAuth,
+  requireRole("admin"),
+  writeLimiter,
+  brandIconUpload.single("image"),
+  homeImageUpdateValidator,
+  validate,
+  siteImageController.uploadBrandIcon,
+);
+
+siteImageRoutes.delete(
+  "/brand-icon",
+  requireAuth,
+  requireRole("admin"),
+  writeLimiter,
+  siteImageController.removeBrandIcon,
 );

@@ -20,4 +20,22 @@ export const siteImageController = {
     const result = await siteImageService.removeHomeImage({ actor: req.user });
     res.json({ data: result });
   }),
+
+  getBrandIcon: asyncHandler(async (_req, res) => {
+    res.json({ data: await siteImageService.getBrandIcon() });
+  }),
+
+  uploadBrandIcon: asyncHandler(async (req, res) => {
+    const image = await siteImageService.saveBrandIcon({
+      file: req.file,
+      actor: req.user,
+    });
+
+    res.status(req.file ? 201 : 200).json({ data: image });
+  }),
+
+  removeBrandIcon: asyncHandler(async (req, res) => {
+    const result = await siteImageService.removeBrandIcon({ actor: req.user });
+    res.json({ data: result });
+  }),
 };

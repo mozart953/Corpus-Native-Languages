@@ -55,3 +55,25 @@ export async function fetchPageContent(locale) {
     return EMPTY_CONTENT;
   }
 }
+
+/**
+ * Reads the admin-managed brand icon for the document metadata. Returns null
+ * when no icon has been uploaded or the API is unavailable, so the layout can
+ * fall back to the bundled favicon.
+ */
+export async function fetchBrandIcon() {
+  try {
+    const response = await fetch(`${API_URL}/site-images/brand-icon`, {
+      cache: "no-store",
+    });
+
+    if (!response.ok) return null;
+
+    const payload = await response.json();
+    const data = payload?.data;
+
+    return data && typeof data === "object" ? data : null;
+  } catch {
+    return null;
+  }
+}

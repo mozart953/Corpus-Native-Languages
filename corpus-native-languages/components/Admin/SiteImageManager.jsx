@@ -23,22 +23,69 @@ import { apiAssetUrl, apiFetch } from "../../lib/api";
 import { useI18n } from "../../lib/i18n";
 
 const MAX_BYTES = 5 * 1024 * 1024;
-const ALLOWED_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif"];
+
+const HOME_IMAGE_CONFIG = {
+  endpoint: "/site-images/home-image",
+  variant: "home",
+  accept: "image/png,image/jpeg,image/webp,image/gif",
+  allowedTypes: ["image/png", "image/jpeg", "image/webp", "image/gif"],
+  showAlt: true,
+  copy: {
+    title: "siteImage.title",
+    description: "siteImage.description",
+    help: "siteImage.help",
+    noImage: "siteImage.noImage",
+    typeError: "siteImage.error.type",
+    loadError: "siteImage.error.load",
+    saveError: "siteImage.error.save",
+    removeError: "siteImage.error.remove",
+    confirmRemove: "siteImage.confirmRemove",
+    replaced: "siteImage.notice.replaced",
+    altUpdated: "siteImage.notice.alt",
+    removed: "siteImage.notice.removed",
+    altFallback: "siteImage.altFallback",
+  },
+};
+
+const BRAND_ICON_CONFIG = {
+  endpoint: "/site-images/brand-icon",
+  variant: "brand",
+  accept: "image/png,image/jpeg,image/svg+xml,image/gif",
+  allowedTypes: ["image/png", "image/jpeg", "image/svg+xml", "image/gif"],
+  showAlt: false,
+  copy: {
+    title: "siteImage.brand.title",
+    description: "siteImage.brand.description",
+    help: "siteImage.brand.help",
+    noImage: "siteImage.brand.noImage",
+    typeError: "siteImage.brand.error.type",
+    loadError: "siteImage.brand.error.load",
+    saveError: "siteImage.brand.error.save",
+    removeError: "siteImage.brand.error.remove",
+    confirmRemove: "siteImage.brand.confirmRemove",
+    replaced: "siteImage.brand.notice.replaced",
+    altUpdated: "siteImage.brand.notice.replaced",
+    removed: "siteImage.brand.notice.removed",
+    altFallback: "siteImage.altFallback",
+  },
+};
 
 function formatBytes(bytes) {
   if (!bytes) return "—";
+  if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
 /**
- * Admin-only control for the single public image on the home page.
+ * Admin-only control for one public site image.
  *
  * The image lives on the API rather than in the frontend bundle, so every
  * visitor sees the same file and replacing it does not require a deploy. The
- * public home page only ever reads it; writes require an admin session.
+ * public pages only ever read it; writes require an admin session.
  */
-export default function SiteImageManager() {
+function SiteImageCard({ config }) {
+  const { endpoint, variant, accept, allowedTypes, showAlt, copy } = config;
   const [image, setImage] = useState(null);
   const [file, setFile] = useState(null);
   const [alt, setAlt] = useState("");
@@ -66,14 +113,14 @@ export default function SiteImageManager() {
 
     const load = async () => {
       try {
-        const response = await apiFetch("/site-images/home-image");
+        const response = await apiFetch(endpoint);
         if (cancelled) return;
         setImage(response?.data ?? null);
         setAlt(response?.data?.alt ?? "");
         setError(null);
       } catch (cause) {
         if (!cancelled) {
-          setError(cause?.message ?? t("siteImage.error.load"));
+          setError(cause?.message ?? t(copy.loadError));
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -84,7 +131,7 @@ export default function SiteImageManager() {
     return () => {
       cancelled = true;
     };
-  }, [t]);
+  }, [copy.loadError, endpoint, t]);
 
   const chooseFile = (event) => {
     const chosen = event.target.files?.[0] ?? null;
@@ -96,8 +143,8 @@ export default function SiteImageManager() {
       return;
     }
 
-    if (!ALLOWED_TYPES.includes(chosen.type)) {
-      setError(t("siteImage.error.type"));
+    if (!allowedTypes.includes(chosen.type)) {
+      setError(t(copy.typeError));
       event.target.value = "";
       return;
     }
@@ -126,9 +173,9 @@ export default function SiteImageManager() {
     try {
       const body = new FormData();
       if (file) body.append("image", file);
-      body.append("alt", alt.trim());
+      if (showAlt) body.append("alt", alt.trim());
 
-      const response = await apiFetch("/site-images/home-image", {
+      const response = await apiFetch(endpoint, {
         method: "PUT",
         body,
       });
@@ -137,13 +184,9 @@ export default function SiteImageManager() {
       setAlt(response?.data?.alt ?? "");
       setFile(null);
       if (fileInputRef.current) fileInputRef.current.value = "";
-      setNotice(
-        file
-          ? t("siteImage.notice.replaced")
-          : t("siteImage.notice.alt"),
-      );
+      setNotice(t(file ? copy.replaced : copy.altUpdated));
     } catch (cause) {
-      setError(cause?.message ?? t("siteImage.error.save"));
+      setError(cause?.message ?? t(copy.saveError));
     } finally {
       setSaving(false);
     }
@@ -152,7 +195,7 @@ export default function SiteImageManager() {
   const remove = async () => {
     if (!image) return;
 
-    const confirmed = window.confirm(t("siteImage.confirmRemove"));
+    const confirmed = window.confirm(t(copy.confirmRemove));
     if (!confirmed) return;
 
     setRemoving(true);
@@ -160,53 +203,72 @@ export default function SiteImageManager() {
     setNotice(null);
 
     try {
-      await apiFetch("/site-images/home-image", { method: "DELETE" });
+      await apiFetch(endpoint, { method: "DELETE" });
       setImage(null);
       setFile(null);
       setAlt("");
       if (fileInputRef.current) fileInputRef.current.value = "";
-      setNotice(t("siteImage.notice.removed"));
+      setNotice(t(copy.removed));
     } catch (cause) {
-      setError(cause?.message ?? t("siteImage.error.remove"));
+      setError(cause?.message ?? t(copy.removeError));
     } finally {
       setRemoving(false);
     }
   };
 
   const shownUrl = preview ?? apiAssetUrl(image?.url);
+  const isBrand = variant === "brand";
+  const canSave = Boolean(file) || (showAlt && Boolean(image));
+  const statusClass = isBrand
+    ? "grid place-items-center gap-3 text-center"
+    : "grid min-h-64 place-items-center gap-3 text-center";
 
   return (
     <Card className="shadow-none">
       <CardHeader className="border-b border-border pb-4">
         <CardTitle className="flex items-center gap-2 text-lg font-semibold">
           <ImageIcon className="size-5" aria-hidden="true" />
-          {t("siteImage.title")}
+          {t(copy.title)}
         </CardTitle>
         <CardDescription className="max-w-2xl">
-          {t("siteImage.description")}
+          {t(copy.description)}
         </CardDescription>
       </CardHeader>
 
       <CardContent className="grid gap-6 pt-1 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
-        <div className="overflow-hidden rounded-xl border border-border bg-[var(--nl-surface-3)]">
+        <div
+          className={
+            isBrand
+              ? "grid aspect-square max-w-xs place-items-center self-start rounded-xl border border-border bg-[var(--nl-surface-3)] p-10"
+              : "overflow-hidden rounded-xl border border-border bg-[var(--nl-surface-3)]"
+          }
+        >
           {loading ? (
-            <div className="grid min-h-64 place-items-center text-sm text-muted-foreground">
+            <div className={`${statusClass} text-sm text-muted-foreground`}>
               {t("siteImage.loading")}
             </div>
           ) : shownUrl ? (
             // eslint-disable-next-line @next/next/no-img-element -- API-hosted, user-uploaded image with unknown dimensions
             <img
               src={shownUrl}
-              alt={alt || image?.alt || t("siteImage.altFallback")}
-              className="aspect-[4/3] h-full w-full object-cover"
+              alt={
+                showAlt
+                  ? alt || image?.alt || t(copy.altFallback)
+                  : ""
+              }
+              className={
+                isBrand
+                  ? "max-h-full max-w-full object-contain"
+                  : "aspect-[4/3] h-full w-full object-cover"
+              }
             />
           ) : (
-            <div className="grid min-h-64 place-items-center gap-3 text-center">
+            <div className={statusClass}>
               <span className="grid size-14 place-items-center rounded-xl bg-primary text-sm font-extrabold text-primary-foreground">
                 NL
               </span>
               <p className="max-w-xs px-6 text-sm text-muted-foreground">
-                {t("siteImage.noImage")}
+                {t(copy.noImage)}
               </p>
             </div>
           )}
@@ -228,38 +290,40 @@ export default function SiteImageManager() {
           ) : null}
 
           <div className="grid gap-2">
-            <Label htmlFor="site-image-file">
+            <Label htmlFor={`site-image-file-${endpoint}`}>
               {t(image ? "siteImage.replace" : "siteImage.choose")}
             </Label>
             <Input
               ref={fileInputRef}
-              id="site-image-file"
+              id={`site-image-file-${endpoint}`}
               type="file"
-              accept="image/png,image/jpeg,image/webp,image/gif"
+              accept={accept}
               onChange={chooseFile}
               className="h-auto cursor-pointer border-border bg-[var(--nl-surface-2)] py-2 text-muted-foreground file:mr-3 file:rounded-md file:border-0 file:bg-primary file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-primary-foreground hover:file:bg-[var(--nl-primary-strong)]"
             />
             <p className="text-xs leading-5 text-muted-foreground">
-              {t("siteImage.help")}
+              {t(copy.help)}
             </p>
           </div>
 
-          <div className="grid gap-2">
-            <Label htmlFor="site-image-alt">
-              {t("siteImage.alt")}
-            </Label>
-            <Input
-              id="site-image-alt"
-              value={alt}
-              onChange={(event) => setAlt(event.target.value)}
-              maxLength={200}
-              placeholder={t("siteImage.altPlaceholder")}
-              className="border-border bg-[var(--nl-surface-2)] text-foreground placeholder:text-muted-foreground"
-            />
-            <p className="text-xs text-muted-foreground">
-              {t("siteImage.altHelp", { count: alt.length })}
-            </p>
-          </div>
+          {showAlt ? (
+            <div className="grid gap-2">
+              <Label htmlFor={`site-image-alt-${endpoint}`}>
+                {t("siteImage.alt")}
+              </Label>
+              <Input
+                id={`site-image-alt-${endpoint}`}
+                value={alt}
+                onChange={(event) => setAlt(event.target.value)}
+                maxLength={200}
+                placeholder={t("siteImage.altPlaceholder")}
+                className="border-border bg-[var(--nl-surface-2)] text-foreground placeholder:text-muted-foreground"
+              />
+              <p className="text-xs text-muted-foreground">
+                {t("siteImage.altHelp", { count: alt.length })}
+              </p>
+            </div>
+          ) : null}
 
           {error ? (
             <Alert variant="destructive" className="border-[var(--nl-danger-line)] bg-[var(--nl-danger-soft)]">
@@ -274,7 +338,7 @@ export default function SiteImageManager() {
           ) : null}
 
           <div className="flex flex-wrap gap-2 pt-1">
-            <Button type="submit" disabled={saving || removing || (!file && !image)}>
+            <Button type="submit" disabled={saving || removing || !canSave}>
               {saving ? (
                 <Loader2 className="size-4 animate-spin" aria-hidden="true" />
               ) : (
@@ -318,5 +382,18 @@ export default function SiteImageManager() {
         </form>
       </CardContent>
     </Card>
+  );
+}
+
+/**
+ * Presentation tab: the home hero image and the shared favicon/navbar icon.
+ * Both use the same API upload pipeline and storage table.
+ */
+export default function SiteImageManager() {
+  return (
+    <div className="grid gap-6">
+      <SiteImageCard config={HOME_IMAGE_CONFIG} />
+      <SiteImageCard config={BRAND_ICON_CONFIG} />
+    </div>
   );
 }

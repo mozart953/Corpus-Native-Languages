@@ -9,6 +9,21 @@ const MIME_EXTENSIONS = new Map([
   ["image/jpeg", ".jpg"],
   ["image/webp", ".webp"],
   ["image/gif", ".gif"],
+  ["image/svg+xml", ".svg"],
+]);
+
+const HOME_IMAGE_TYPES = new Set([
+  "image/png",
+  "image/jpeg",
+  "image/webp",
+  "image/gif",
+]);
+
+const BRAND_ICON_TYPES = new Set([
+  "image/png",
+  "image/jpeg",
+  "image/svg+xml",
+  "image/gif",
 ]);
 
 const storage = multer.diskStorage({
@@ -19,23 +34,36 @@ const storage = multer.diskStorage({
   },
 });
 
-function fileFilter(_req, file, callback) {
-  if (!MIME_EXTENSIONS.has(file.mimetype)) {
-    return callback(
-      new ApiError(
-        400,
-        "Use a PNG, JPEG, WebP or GIF image.",
-        { code: "INVALID_IMAGE_TYPE" },
-      ),
-    );
-  }
+function imageFilter(allowedTypes, message) {
+  return (_req, file, callback) => {
+    if (!allowedTypes.has(file.mimetype)) {
+      return callback(
+        new ApiError(400, message, { code: "INVALID_IMAGE_TYPE" }),
+      );
+    }
 
-  return callback(null, true);
+    return callback(null, true);
+  };
 }
 
 export const homeImageUpload = multer({
   storage,
-  fileFilter,
+  fileFilter: imageFilter(
+    HOME_IMAGE_TYPES,
+    "Use a PNG, JPEG, WebP or GIF image.",
+  ),
+  limits: {
+    fileSize: uploadMaxBytes,
+    files: 1,
+  },
+});
+
+export const brandIconUpload = multer({
+  storage,
+  fileFilter: imageFilter(
+    BRAND_ICON_TYPES,
+    "Use a PNG, JPEG, SVG or GIF image.",
+  ),
   limits: {
     fileSize: uploadMaxBytes,
     files: 1,
@@ -43,10 +71,39 @@ export const homeImageUpload = multer({
 });
 
 /**
+ * SVG is text, so it needs its own inspection. Reject scripting and external
+ * entities; browsers never run scripts from an <img> or favicon, but the file
+ * is public and could also be opened directly.
+ */
+async function assertSvgSignature(filePath) {
+  const { readFile } = await import("node:fs/promises");
+  const source = (await readFile(filePath, "utf8")).replace(/^\uFEFF/, "").trim();
+  const hasSvgRoot =
+    /^(?:<\?xml[^>]*\?>\s*)?(?:<!--[\s\S]*?-->\s*)*<svg[\s>]/i.test(source);
+  const unsafe =
+    /<script[\s>]/i.test(source) ||
+    /\son[a-z]+\s*=/i.test(source) ||
+    /javascript:/i.test(source) ||
+    /<!entity/i.test(source) ||
+    /<foreignObject[\s>]/i.test(source);
+
+  if (!hasSvgRoot || unsafe) {
+    throw new ApiError(400, "That SVG contains unsupported content.", {
+      code: "INVALID_IMAGE_FILE",
+    });
+  }
+}
+
+/**
  * MIME headers are supplied by the client, so check the bytes before accepting
  * an upload. The extension is already controlled by the server.
  */
 export async function assertImageSignature(filePath, mimeType) {
+  if (mimeType === "image/svg+xml") {
+    await assertSvgSignature(filePath);
+    return;
+  }
+
   const { open } = await import("node:fs/promises");
   const handle = await open(filePath, "r");
   const buffer = Buffer.alloc(12);

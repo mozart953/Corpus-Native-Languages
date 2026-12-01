@@ -6,6 +6,7 @@ import { LogOut, Menu, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import ThemeToggle from "@/components/ThemeToggle/ThemeToggle.jsx";
 import LanguageToggle from "@/components/LanguageToggle/LanguageToggle.jsx";
+import { useBrandIcon } from "../../lib/useBrandIcon";
 import { useI18n } from "../../lib/i18n";
 import "./Navbar.css";
 
@@ -31,6 +32,7 @@ function NavbarComponent({
   const [confirmingSignOut, setConfirmingSignOut] = useState(false);
   const confirmRef = useRef(null);
   const { t } = useI18n();
+  const brandIcon = useBrandIcon();
 
   const isSignedIn = Boolean(user);
   const roleKey = user?.roleKey ?? "contributor";
@@ -83,8 +85,16 @@ function NavbarComponent({
     <header className={`navbar ${isSignedIn ? "navbar--signed-in" : "navbar--signed-out"}`}>
       <div className="navbar__inner nl-container">
         <Link href="/" className="navbar__brand" onClick={() => setMenuOpen(false)}>
-          <span className="navbar__mark" aria-hidden="true">
-            NL
+          <span
+            className={brandIcon ? "navbar__mark has-image" : "navbar__mark"}
+            aria-hidden="true"
+          >
+            {brandIcon ? (
+              // eslint-disable-next-line @next/next/no-img-element -- API-hosted, admin-uploaded icon with unknown dimensions
+              <img src={brandIcon} alt="" className="navbar__markImage" />
+            ) : (
+              "NL"
+            )}
           </span>
           <span className="navbar__brandText">
             {t("nav.brand")}
