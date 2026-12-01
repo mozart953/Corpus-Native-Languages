@@ -327,20 +327,32 @@
 }
 
 .home__footerInner {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  gap: 8px 24px;
   padding-top: 26px;
   padding-bottom: 26px;
   color: var(--nl-muted);
   font-size: 0.85rem;
 }
 
+.home__footerCopyright {
+  margin: 0;
+  justify-self: center;
+  color: var(--nl-muted);
+  font-family: var(--nl-font-label);
+  font-size: 0.74rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-align: center;
+}
+
 .home__footerNote {
+  justify-self: end;
   color: var(--nl-faint);
   font-size: 0.78rem;
+  text-align: right;
 }
 
 @media (max-width: 1020px) {
@@ -362,6 +374,19 @@
   .home__heroMark {
     max-width: 520px;
     width: 100%;
+  }
+
+  .home__footerInner {
+    grid-template-columns: 1fr;
+    justify-items: center;
+    gap: 6px;
+    text-align: center;
+  }
+
+  .home__footerCopyright,
+  .home__footerNote {
+    justify-self: center;
+    text-align: center;
   }
 }
 

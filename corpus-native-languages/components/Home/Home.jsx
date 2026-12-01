@@ -39,6 +39,19 @@ function summarise(languages, words) {
   };
 }
 
+/** Builds the footer copyright line; the year "auto" resolves to this year. */
+function buildCopyright({ mark, year, author }) {
+  const setting = String(year ?? "").trim();
+  const resolvedYear =
+    !setting || setting.toLowerCase() === "auto"
+      ? String(new Date().getFullYear())
+      : setting;
+
+  return [String(mark ?? "").trim(), resolvedYear, String(author ?? "").trim()]
+    .filter(Boolean)
+    .join(" ");
+}
+
 /**
  * Landing page.
  *
@@ -489,6 +502,13 @@ function HomeComponent() {
       <footer className="home__footer">
         <div className="nl-container home__footerInner">
           <p>{t("home.footer.tagline")}</p>
+          <p className="home__footerCopyright">
+            {buildCopyright({
+              mark: t("home.footer.copyrightMark"),
+              year: t("home.footer.copyrightYear"),
+              author: t("home.footer.copyrightAuthor"),
+            })}
+          </p>
           <p className="home__footerNote">
             {corpusSource === "api"
               ? t("home.footer.apiNote")

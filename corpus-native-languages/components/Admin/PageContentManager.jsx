@@ -15,6 +15,11 @@ const FALLBACK_LOCALES = [
   { code: "es", label: "Español" },
 ];
 
+/** Extra guidance shown under specific editable keys. */
+const FIELD_HINTS = {
+  "home.footer.copyrightYear": "pageContent.hint.copyrightYear",
+};
+
 /** Keys look like `page.section.name`; the first two parts make the group. */
 function splitKey(key) {
   const parts = key.split(".");
@@ -396,6 +401,12 @@ export default function PageContentManager() {
                               {value !== defaults[entry.key] ? (
                                 <span className="pageContent__default">
                                   {t("pageContent.default")}: {defaults[entry.key]}
+                                </span>
+                              ) : null}
+
+                              {FIELD_HINTS[entry.key] ? (
+                                <span className="pageContent__hint">
+                                  {t(FIELD_HINTS[entry.key])}
                                 </span>
                               ) : null}
                             </div>
